@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Neural Screen Reader by A Brothers</string>
+    <string name="service_desc">Reads the Urdu, English, Hindi and Arabic text on the screen aloud with the voices you choose in the app.</string>
+</resources>
