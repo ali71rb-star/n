@@ -1,0 +1,73 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # sherpa-onnx release that provides the neural TTS engine (an .aar file).
+  SHERPA_VERSION: "2.0.3"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # IMPORTANT: pin Gradle 8.9. The runner's default Gradle (9.x) breaks this Android Gradle Plugin.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Locate project folder (works even if uploaded inside a sub-folder)
+        id: loc
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path "*/node_modules/*" | head -n 1)
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - name: Download the neural TTS engine (sherpa-onnx .aar)
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          mkdir -p app/libs
+          curl -fL --retry 3 -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
+          ls -l app/libs
+          mkdir -p /tmp/aar && cd /tmp/aar && unzip -q -o "$GITHUB_WORKSPACE/${{ steps.loc.outputs.dir }}/app/libs/sherpa-onnx.aar"
+          echo "--- native libraries inside the .aar ---"; find /tmp/aar/jni -name "*.so" | sort
+          echo "--- OfflineTts API inside the .aar (for debugging) ---"
+          javap -cp /tmp/aar/classes.jar com.k2fsa.sherpa.onnx.OfflineTts com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig || true
+
+      - name: Check voice download links (information only, never fails the build)
+        working-directory: ${{ steps.loc.outputs.dir }}
+        continue-on-error: true
+        run: |
+          GH=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+          HF=https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main
+          F=app/src/main/java/com/abrothers/neuralreader/Voices.kt
+          {
+            grep -ohE 'vits-[A-Za-z0-9_.-]+\.tar\.bz2' "$F" | sort -u | sed "s#^#$GH/#"
+            grep -ohE 'mms\("[^"]+"\)' "$F" | sed -E 's/mms\("([^"]+)"\)/\1/' | sort -u | while read -r c; do
+              echo "$GH/vits-mms-$c.tar.bz2"; echo "$HF/$c/model.onnx"; echo "$HF/$c/tokens.txt"
+            done
+          } | while read -r u; do
+            code=$(curl -s -o /dev/null -L -I -m 30 -w '%{http_code}' "$u" || true)
+            echo "$code  $u"
+          done
+
+      - name: Build APK (64-bit and 32-bit in one file)
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: gradle assembleRelease --stacktrace --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neural-Screen-Reader-APK
+          path: ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/release/*.apk
