@@ -1,0 +1,27 @@
+package com.abrothers.neuralreader
+
+import android.util.Log
+
+/** Small in-memory log, shown in the app under "Show Log" so problems can be copied and reported. */
+object AppLog {
+    private val lines = ArrayList<String>()
+
+    @Synchronized
+    fun add(msg: String) {
+        Log.i("NeuralReader", msg)
+        lines.add(msg)
+        while (lines.size > 200) lines.removeAt(0)
+    }
+
+    @Synchronized
+    fun error(where: String, e: Throwable) = add("$where: ${e.javaClass.simpleName}: ${e.message}")
+
+    @Synchronized
+    fun text(): String = if (lines.isEmpty()) "(empty)" else lines.joinToString("\n")
+
+    @Synchronized
+    fun last(n: Int): String = lines.takeLast(n).joinToString("\n")
+
+    @Synchronized
+    fun clear() = lines.clear()
+}
