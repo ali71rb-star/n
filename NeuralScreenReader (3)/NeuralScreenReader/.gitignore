@@ -1,5 +1,0 @@
-build/
-.gradle/
-local.properties
-.idea/
-app/libs/*.aar
