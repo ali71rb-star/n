@@ -1,0 +1,14 @@
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.apache.commons.**
+-dontwarn org.tukaani.**
+-dontwarn com.github.luben.**
+-dontwarn org.brotli.**
+-dontwarn org.objectweb.asm.**
+-dontwarn javax.annotation.**
+-dontshrink
+-dontoptimize
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class ai.onnxruntime.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+-keepattributes *Annotation*
+-repackageclasses ''
